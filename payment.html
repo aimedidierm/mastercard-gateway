@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Checkout – Mastercard Gateway</title>
+
+  <!--
+    ╔══════════════════════════════════════════════════════════════╗
+    ║  STEP 1: Load checkout.min.js from the gateway               ║
+    ║  - data-error  → function called on error                    ║
+    ║  - data-cancel → function called when payer cancels          ║
+    ║  - data-complete → function called on success                ║
+    ╚══════════════════════════════════════════════════════════════╝
+  -->
+  <script
+    src="https://test-gateway.mastercard.com/static/checkout/checkout.min.js"
+    data-error="errorCallback"
+    data-cancel="cancelCallback"
+    data-complete="completeCallback">
+  </script>
+
+  <style>
+    /* ── Reset & base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono&display=swap');
+
+    :root {
+      --bg:       #0d0f14;
+      --surface:  #161920;
+      --border:   #252830;
+      --accent:   #eb5c1a;
+      --accent2:  #f7931e;
+      --text:     #e8eaf0;
+      --muted:    #7a7f8e;
+      --success:  #22c55e;
+      --error:    #ef4444;
+      --radius:   14px;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background-image:
+        radial-gradient(ellipse 60% 40% at 70% 10%, rgba(235,92,26,.12) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 30% at 10% 90%, rgba(247,147,30,.07) 0%, transparent 55%);
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 480px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0,0,0,.5);
+    }
+
+    /* ── Header ── */
+    .card-header {
+      background: linear-gradient(135deg, #1a1d25 0%, #1e2130 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 28px 32px 24px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .brand-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    .brand-name { font-weight: 600; font-size: 15px; color: var(--text); }
+    .brand-sub  { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+    .order-summary { display: flex; justify-content: space-between; align-items: flex-end; }
+    .order-label   { font-size: 12px; color: var(--muted); margin-bottom: 4px; letter-spacing: .04em; text-transform: uppercase; }
+    .order-amount  { font-size: 32px; font-weight: 600; letter-spacing: -.5px; }
+    .order-amount span { font-size: 16px; font-weight: 400; color: var(--muted); margin-right: 4px; }
+    .order-id      { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); text-align: right; }
+
+    /* ── Body ── */
+    .card-body { padding: 28px 32px 32px; }
+
+    /* ── Session input area ── */
+    .field-group   { margin-bottom: 20px; }
+    .field-label   { font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; margin-bottom: 8px; display: block; }
+    .field-row     { display: flex; gap: 8px; }
+
+    input[type="text"] {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--text);
+      outline: none;
+      transition: border-color .2s;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    input[type="text"]::placeholder { color: var(--muted); }
+
+    .btn-load {
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 11px 18px;
+      cursor: pointer;
+      transition: background .2s, border-color .2s;
+      white-space: nowrap;
+    }
+    .btn-load:hover { background: #2a2e3a; border-color: #3a3f4e; }
+
+    /* ── Divider ── */
+    .divider { height: 1px; background: var(--border); margin: 22px 0; }
+
+    /* ── Pay buttons ── */
+    .pay-options { display: flex; flex-direction: column; gap: 12px; }
+
+    .btn-pay {
+      width: 100%;
+      border: none;
+      border-radius: 10px;
+      padding: 15px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform .15s, opacity .2s, box-shadow .2s;
+    }
+    .btn-pay:hover  { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(235,92,26,.25); }
+    .btn-pay:active { transform: translateY(0); }
+    .btn-pay:disabled { opacity: .4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    .btn-primary-pay {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      color: #fff;
+    }
+    .btn-secondary-pay {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-secondary-pay:hover { background: var(--border); box-shadow: none; }
+
+    /* ── Embedded container ── */
+    #embed-target {
+      margin-top: 20px;
+      border-radius: 10px;
+      overflow: hidden;
+      min-height: 0;
+      transition: min-height .3s;
+    }
+    #embed-target.active { min-height: 300px; border: 1px solid var(--border); }
+
+    /* ── Status messages ── */
+    .status {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+    }
+    .status.show { display: flex; align-items: flex-start; gap: 10px; }
+    .status.info    { background: rgba(235,92,26,.1);  border: 1px solid rgba(235,92,26,.3); color: #f7a96a; }
+    .status.success { background: rgba(34,197,94,.1);  border: 1px solid rgba(34,197,94,.3);  color: #4ade80; }
+    .status.error   { background: rgba(239,68,68,.1);  border: 1px solid rgba(239,68,68,.3);  color: #f87171; }
+
+    .status-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+    .status-msg  { line-height: 1.5; }
+
+    /* ── Footer ── */
+    .card-footer {
+      border-top: 1px solid var(--border);
+      padding: 14px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .secure-badge {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 11px; color: var(--muted);
+    }
+    .mc-logo { font-size: 11px; color: var(--muted); }
+  </style>
+</head>
+
+<body>
+
+<div class="card">
+
+  <!-- Header -->
+  <div class="card-header">
+    <div class="brand">
+      <div class="brand-icon">💳</div>
+      <div>
+        <div class="brand-name">Secure Checkout</div>
+        <div class="brand-sub">Powered by Mastercard Gateway</div>
+      </div>
+    </div>
+    <div class="order-summary">
+      <div>
+        <div class="order-label">Amount due</div>
+        <div class="order-amount" id="displayAmount"><span id="displayCurrency">–</span><span id="displayAmountValue"> –</span></div>
+      </div>
+      <div class="order-id" id="displayOrderId">–</div>
+    </div>
+  </div>
+
+  <!-- Body -->
+  <div class="card-body">
+
+    <!-- Session ID — hidden from UI, populated via URL param or config -->
+    <input type="hidden" id="sessionId" />
+
+    <div class="divider"></div>
+
+    <!-- Pay buttons -->
+    <div class="pay-options">
+      <button class="btn-pay btn-primary-pay" id="btnPayPage" disabled onclick="payWithPage()">
+        <span>🔒</span> Pay Now (Full Page)
+      </button>
+      <button class="btn-pay btn-secondary-pay" id="btnEmbedded" disabled onclick="payEmbedded()">
+        <span>⬇️</span> Pay Here (Embedded)
+      </button>
+    </div>
+
+    <!-- Embedded checkout target -->
+    <div id="embed-target"></div>
+
+    <!-- Status messages -->
+    <div class="status info" id="statusInfo">
+      <span class="status-icon">ℹ️</span>
+      <span class="status-msg" id="statusInfoMsg"></span>
+    </div>
+    <div class="status success" id="statusSuccess">
+      <span class="status-icon">✅</span>
+      <span class="status-msg" id="statusSuccessMsg"></span>
+    </div>
+    <div class="status error" id="statusError">
+      <span class="status-icon">❌</span>
+      <span class="status-msg" id="statusErrorMsg"></span>
+    </div>
+
+  </div>
+
+  <!-- Footer -->
+  <div class="card-footer">
+    <div class="secure-badge">
+      🔐 256-bit SSL encrypted
+    </div>
+    <div class="mc-logo">Mastercard Gateway</div>
+  </div>
+
+</div>
+
+<script>
+  // ─────────────────────────────────────────────────────────────────
+  //  All sensitive values are read ONLY from URL parameters.
+  //  Nothing is hardcoded or visible in the HTML source.
+  //
+  //  Required URL params:
+  //    ?session=SESSION00027xxx        → session.id from INITIATE_CHECKOUT
+  //    &indicator=3166ded6da2b426f     → successIndicator from INITIATE_CHECKOUT
+  //
+  //  Optional display params:
+  //    &amount=100.00
+  //    &currency=USD
+  //    &orderid=ORDER12372
+  //
+  //  Example full URL:
+  //  https://your-ngrok-url.ngrok-free.app/payment.html
+  //    ?session=SESSION00027xxx
+  //    &indicator=3166ded6da2b426f
+  //    &amount=100.00
+  //    &currency=USD
+  //    &orderid=ORDER12372
+  // ─────────────────────────────────────────────────────────────────
+
+  let SUCCESS_INDICATOR = null;
+
+  function showStatus(type, msg) {
+    ['Info','Success','Error'].forEach(t => {
+      document.getElementById('status' + t).classList.remove('show');
+    });
+    const key = type.charAt(0).toUpperCase() + type.slice(1);
+    document.getElementById('status' + key + 'Msg').textContent = msg;
+    document.getElementById('status' + key).classList.add('show');
+  }
+
+  function loadSession() {
+    const sessionId = document.getElementById('sessionId').value.trim();
+
+    if (!sessionId || !sessionId.startsWith('SESSION')) {
+      showStatus('error', 'No valid session found. Please check your URL parameters.');
+      return;
+    }
+
+    if (!SUCCESS_INDICATOR) {
+      showStatus('error', 'Missing indicator parameter in URL. Cannot verify payment.');
+      return;
+    }
+
+    try {
+      Checkout.configure({
+        session: { id: sessionId }
+      });
+
+      document.getElementById('btnPayPage').disabled  = false;
+      document.getElementById('btnEmbedded').disabled = false;
+      showStatus('info', 'Session ready. Choose a payment option below.');
+
+    } catch (e) {
+      showStatus('error', 'Failed to configure Checkout: ' + e.message);
+    }
+  }
+
+  function payWithPage() {
+    showStatus('info', 'Redirecting to payment page…');
+    Checkout.showPaymentPage();
+  }
+
+  function payEmbedded() {
+    const target = document.getElementById('embed-target');
+    target.classList.add('active');
+    showStatus('info', 'Loading embedded payment form…');
+    Checkout.showEmbeddedPage('#embed-target');
+  }
+
+  // ── Callbacks ──
+  function errorCallback(error) {
+    console.error('Payment error:', error);
+    showStatus('error', 'Payment error: ' + (error?.explanation || JSON.stringify(error)));
+  }
+
+  function cancelCallback() {
+    showStatus('info', 'Payment was cancelled.');
+  }
+
+  function completeCallback(resultIndicator) {
+    if (resultIndicator === SUCCESS_INDICATOR) {
+      showStatus('success', '🎉 Payment completed successfully!');
+    } else {
+      showStatus('error', 'Payment could not be verified. Please contact support.');
+    }
+  }
+
+  // ── Bootstrap: read all values from URL params only ──
+  (function () {
+    const params = new URLSearchParams(window.location.search);
+
+    const session   = params.get('session');
+    const indicator = params.get('indicator');
+    const amount    = params.get('amount');
+    const currency  = params.get('currency') || 'USD';
+    const orderId   = params.get('orderid');
+
+    // Store indicator in memory only — never rendered to the DOM
+    if (indicator) SUCCESS_INDICATOR = indicator;
+
+    // Populate hidden session field
+    if (session) document.getElementById('sessionId').value = session;
+
+    // Update display fields — show only non-sensitive labels
+    if (amount) {
+      document.getElementById('displayCurrency').textContent = currency;
+      document.getElementById('displayAmountValue').textContent = ' ' + parseFloat(amount).toFixed(2);
+    } else {
+      document.getElementById('displayAmount').textContent = '–';
+    }
+
+    if (orderId) {
+      document.getElementById('displayOrderId').textContent = 'ORDER #' + orderId.replace(/^ORDER/i, '');
+    }
+
+    // Auto-load if all required params present
+    if (session && indicator) {
+      loadSession();
+    } else {
+      showStatus('error', 'Missing required URL parameters: session and indicator.');
+    }
+  })();
+</script>
+
+</body>
+</html>
